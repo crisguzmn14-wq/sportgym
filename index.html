@@ -59,13 +59,20 @@
 
   // El enlace de la app no va escrito aqui (este archivo es publico): se guarda en el celular.
   var LINK = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+  // Acepta el enlace aunque venga con /u/0/, espacios, texto alrededor o ?parametros
+  function normalizar(t) {
+    var m = String(t || '').match(/script\.google\.com\/(?:a\/macros\/([^\/\s]+)|macros)(?:\/u\/\d+)?\/s\/([A-Za-z0-9_-]+)/);
+    if (!m) return String(t || '').trim();
+    return 'https://script.google.com/' + (m[1] ? 'a/macros/' + m[1] : 'macros') + '/s/' + m[2] + '/exec';
+  }
   function leer() { try { return localStorage.getItem('sportgym_url') || ''; } catch (e) { return ''; } }
   function abrir(u) { document.getElementById('config').style.display = 'none'; document.getElementById('app').src = u; }
-  var guardada = (location.hash.length > 1 && LINK.test(decodeURIComponent(location.hash.slice(1)))) ? decodeURIComponent(location.hash.slice(1)) : leer();
+  var deHash = location.hash.length > 1 ? normalizar(decodeURIComponent(location.hash.slice(1))) : '';
+  var guardada = LINK.test(deHash) ? deHash : leer();
   if (guardada && LINK.test(guardada)) { try { localStorage.setItem('sportgym_url', guardada); } catch (e) {} if (location.hash) history.replaceState(null, '', location.pathname); abrir(guardada); }
   else { document.getElementById('carga').className = 'fuera'; document.getElementById('config').style.display = 'block'; }
   document.getElementById('guardar').addEventListener('click', function () {
-    var u = document.getElementById('url').value.trim().split('?')[0];
+    var u = normalizar(document.getElementById('url').value);
     if (!LINK.test(u)) { document.getElementById('err').textContent = 'Ese enlace no parece ser el de tu app. Debe empezar con https://script.google.com/macros/s/ y terminar en /exec'; return; }
     try { localStorage.setItem('sportgym_url', u); } catch (e) {}
     document.getElementById('carga').className = ''; abrir(u);
