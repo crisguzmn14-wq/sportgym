@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SPORT GYM</title>
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #111827; color: #fff; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; background: #f4f5f7; }
+  #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #111827; transition: opacity .3s; }
+  #carga img { width: 96px; height: 96px; border-radius: 22px; }
+  #carga.fuera { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<iframe id="app" title="SPORT GYM"></iframe>
+<div id="config" style="display:none;position:fixed;inset:0;background:#111827;padding:24px;box-sizing:border-box">
+  <h2 style="margin:8px 0 6px">Configurar SPORT GYM</h2>
+  <p style="color:#cbd5e1;font-size:15px;line-height:1.4">Pega el enlace de tu app (el que termina en <b>/exec</b>). Solo se pide una vez y queda guardado en este celular.</p>
+  <input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:0;font-size:15px">
+  <button id="guardar" style="margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-size:16px;font-weight:600">Guardar y abrir</button>
+  <p id="err" style="color:#ffa8a8;font-size:14px"></p>
+</div>
+<div id="carga"><img src="icon-192.png" alt=""><div>Cargando SPORT GYM&#8230;</div></div>
+<script>
+  // Solo se habla con la pagina de Apps Script (marcos de googleusercontent.com)
+  var ORIGEN_OK = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
+  var hayContactos = 'contacts' in navigator && 'ContactsManager' in window;
+
+  document.getElementById('app').addEventListener('load', function () {
+    if (!document.getElementById('app').src) return;
+    setTimeout(function () { document.getElementById('carga').className = 'fuera'; }, 400);
+  });
+  setTimeout(function () { document.getElementById('carga').className = 'fuera'; }, 8000);
+
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (!ORIGEN_OK.test(ev.origin) || typeof d !== 'object' || !ev.source) return;
+    var responder = function (m) { m.gym = m.gym || 'contacto'; ev.source.postMessage(m, ev.origin); };
+    if (d.gym === 'hola') {
+      document.getElementById('carga').className = 'fuera';
+      responder({ gym: 'app', contactos: hayContactos });
+    }
+    if (d.gym === 'elegir') {
+      if (!hayContactos) return responder({ error: 'este celular o navegador no lo permite' });
+      navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (r) {
+        if (!r || !r.length) return responder({ cancelado: true });
+        var c = r[0];
+        responder({ nombre: (c.name && c.name[0]) || '', tel: (c.tel && c.tel[0]) || '' });
+      }).catch(function (e) {
+        responder({ error: (e && e.message) || String(e) });
+      });
+    }
+  });
+
+  // El enlace de la app no va escrito aqui (este archivo es publico): se guarda en el celular.
+  var LINK = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+  function leer() { try { return localStorage.getItem('sportgym_url') || ''; } catch (e) { return ''; } }
+  function abrir(u) { document.getElementById('config').style.display = 'none'; document.getElementById('app').src = u; }
+  var guardada = (location.hash.length > 1 && LINK.test(decodeURIComponent(location.hash.slice(1)))) ? decodeURIComponent(location.hash.slice(1)) : leer();
+  if (guardada && LINK.test(guardada)) { try { localStorage.setItem('sportgym_url', guardada); } catch (e) {} if (location.hash) history.replaceState(null, '', location.pathname); abrir(guardada); }
+  else { document.getElementById('carga').className = 'fuera'; document.getElementById('config').style.display = 'block'; }
+  document.getElementById('guardar').addEventListener('click', function () {
+    var u = document.getElementById('url').value.trim().split('?')[0];
+    if (!LINK.test(u)) { document.getElementById('err').textContent = 'Ese enlace no parece ser el de tu app. Debe empezar con https://script.google.com/macros/s/ y terminar en /exec'; return; }
+    try { localStorage.setItem('sportgym_url', u); } catch (e) {}
+    document.getElementById('carga').className = ''; abrir(u);
+  });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
