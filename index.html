@@ -25,11 +25,13 @@
   <button id="guardar" style="margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-size:16px;font-weight:600">Guardar y abrir</button>
   <p id="err" style="color:#ffa8a8;font-size:14px"></p>
 </div>
+<button id="instalar" style="display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;padding:12px 20px;border:0;border-radius:24px;background:#e8590c;color:#fff;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)">&#11015; Instalar SPORT GYM</button>
 <div id="carga"><img src="icon-192.png" alt=""><div>Cargando SPORT GYM&#8230;</div></div>
 <script>
   // Solo se habla con la pagina de Apps Script (marcos de googleusercontent.com)
   var ORIGEN_OK = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
   var hayContactos = 'contacts' in navigator && 'ContactsManager' in window;
+  var hayCompartir = !!(navigator.canShare && navigator.share);
 
   document.getElementById('app').addEventListener('load', function () {
     if (!document.getElementById('app').src) return;
@@ -43,7 +45,17 @@
     var responder = function (m) { m.gym = m.gym || 'contacto'; ev.source.postMessage(m, ev.origin); };
     if (d.gym === 'hola') {
       document.getElementById('carga').className = 'fuera';
-      responder({ gym: 'app', contactos: hayContactos });
+      responder({ gym: 'app', contactos: hayContactos, compartir: hayCompartir });
+    }
+    if (d.gym === 'compartir') {
+      var r2 = function (m) { m.gym = 'compartido'; ev.source.postMessage(m, ev.origin); };
+      try {
+        var f = new File([d.imagen], d.nombre || 'membresia.png', { type: 'image/png' });
+        if (!navigator.canShare || !navigator.canShare({ files: [f] })) return r2({ error: 'no se puede compartir imagenes' });
+        navigator.share({ files: [f], text: d.texto || '' }).then(function () { r2({ ok: true }); })
+          .catch(function (e) { r2(e && e.name === 'AbortError' ? { cancelado: true } : { error: (e && e.message) || String(e) }); });
+      } catch (e) { r2({ error: (e && e.message) || String(e) }); }
+      return;
     }
     if (d.gym === 'elegir') {
       if (!hayContactos) return responder({ error: 'este celular o navegador no lo permite' });
@@ -77,6 +89,19 @@
     try { localStorage.setItem('sportgym_url', u); } catch (e) {}
     document.getElementById('carga').className = ''; abrir(u);
   });
+
+  // Boton para instalar la app (Chrome avisa cuando se puede instalar)
+  var avisoInstalar = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); avisoInstalar = e;
+    document.getElementById('instalar').style.display = 'block';
+  });
+  document.getElementById('instalar').addEventListener('click', function () {
+    if (!avisoInstalar) return;
+    avisoInstalar.prompt();
+    avisoInstalar.userChoice.then(function () { avisoInstalar = null; document.getElementById('instalar').style.display = 'none'; });
+  });
+  window.addEventListener('appinstalled', function () { document.getElementById('instalar').style.display = 'none'; });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>
